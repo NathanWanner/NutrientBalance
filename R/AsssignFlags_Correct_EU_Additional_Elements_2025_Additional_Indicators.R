@@ -29,11 +29,12 @@ Data$Value_Fert[is.nan(Data$Value_Fert)] = NA
 
 Data_Check = Data %>%
   dplyr::group_by(Area.Code,Item.Code) %>%
-  mutate(Count = length(Value_Seed_2[Value_Seed_2>0&!is.na(Value_Seed_2)])) %>%
-  filter(Count>0) %>%
-  ungroup()
+  dplyr::summarise(Has_Seed_2 = any(Value_Seed_2>0&!is.na(Value_Seed_2)), .groups = "drop")
 
-Data$Value_Seed[Data$Area.Code%in%unique(Data_Check$Area.Code)] = Data$Value_Seed_2[Data$Area.Code%in%unique(Data_Check$Area.Code)]
+Data = Data %>%
+  dplyr::left_join(Data_Check, by = c("Area.Code", "Item.Code")) %>%
+  dplyr::mutate(Value_Seed = ifelse(!is.na(Has_Seed_2) & Has_Seed_2, Value_Seed_2, Value_Seed)) %>%
+  dplyr::select(-Has_Seed_2)
 
 Cropland_Fraction = read.csv("C:/Users/WANNER/OneDrive - Food and Agriculture Organization/Telworking_Work/SNB/2024/Data/Fr_crop_estimates_simplified_Reformatted_N_P_K_Update_3.csv")
 # Cropland_Fraction = select(Cropland_Fraction,-Country)
@@ -266,7 +267,7 @@ Data_NUE_SNMI = select(Data_NUE_SNMI,-Value)
 Data_NUE_SNMI = left_join(Data_NUE_SNMI,Data_SNMI)
 Data_NUE_SNMI = Data_NUE_SNMI %>%
   rowwise() %>%
-  mutate(Value = sqrt((1-NYield)^2)+(1-NUE_SNMI)^2) %>%
+  mutate(Value = sqrt((1-NYield)^2+(1-NUE_SNMI)^2)) %>%
   filter(!is.na(Value),!is.nan(Value),!is.infinite(Value)) %>%
   ungroup() %>%
   mutate(Element = "Index",
@@ -276,7 +277,7 @@ Data_NUE_SNMI = Data_NUE_SNMI %>%
 # Data = filter(Data,!is.na(Value))
 # I am here
 Data_Aggregates = Data %>%
-  dplyr::right_join(FAO_Country_Group_M49,Data,by=c("M49.Code")) %>%
+  dplyr::right_join(FAO_Country_Group_M49,by=c("M49.Code")) %>%
   dplyr::group_by(Country.Group.Code.M49,Country.Group,Item.Code,Item,Boundary,Year) %>%
   dplyr::summarise(Value_Area = sum(Value_Total,na.rm=TRUE)/sum(Area,na.rm=TRUE),
                    Value_Total = sum(Value_Total,na.rm=TRUE)) %>%
@@ -324,7 +325,7 @@ Data_Aggregates_NUE_SNMI = select(Data_Aggregates_NUE_SNMI,-Value)
 Data_Aggregates_NUE_SNMI = left_join(select(Data_Aggregates_NUE_SNMI,-Flag),select(Data_Aggregates_SNMI,-Flag),by=c("Country.Group.Code.M49", "Country.Group", "Item.Code", "Boundary", "Year"))
 Data_Aggregates_NUE_SNMI = Data_Aggregates_NUE_SNMI %>%
   rowwise() %>%
-  mutate(Value = sqrt((1-NYield)^2)+(1-NUE_SNMI)^2) %>%
+  mutate(Value = sqrt((1-NYield)^2+(1-NUE_SNMI)^2)) %>%
   filter(!is.na(Value),!is.nan(Value),!is.infinite(Value)) %>%
   ungroup() %>%
   mutate(Element = "Index",
@@ -347,7 +348,14 @@ Data = rbind(Data,Data_Aggregates)
 Fert = read.csv("C:/Users/WANNER/OneDrive - Food and Agriculture Organization/Telworking_Work/SNB/2025/Data/Inputs_FertilizersNutrient_E_All_Data_(Normalized).csv")
 Fert = filter(Fert,Element.Code==5157,Item.Code%in%c(3102,3103,3104),Area.Code<400)
 Fert = select(Fert,Area.Code..M49.,Item.Code,Year,Value,Flag)
-Fert = mutate(Fert,Fert_Value = Value*1000)
+Fert = mutate(
+  Fert,
+  Fert_Value = dplyr::case_when(
+    Item.Code == 3103 ~ Value * 1000 * 0.436,
+    Item.Code == 3104 ~ Value * 1000 * 0.830,
+    TRUE ~ Value * 1000
+  )
+)
 Fert = select(Fert,-Value)
 Fert = dplyr::rename(Fert,Fert_Flag = Flag)
 Fert$Area.Code..M49. = as.integer(substr(Fert$Area.Code..M49.,2,5))
