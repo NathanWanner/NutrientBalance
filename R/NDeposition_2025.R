@@ -19,7 +19,7 @@ Land_Area = select(Land_Area,-Item.Code)
 Land_Area = spread(Land_Area,Item,Value)
 Land_Area = Land_Area %>%
   rowwise() %>%
-  mutate(Agr_Share = `Agricultural land`/Cropland) %>%
+  mutate(Agr_Share = ifelse(Cropland > 0, `Agricultural land`/Cropland, NA_real_)) %>%
   ungroup()
 Land_Area = filter(Land_Area,!is.na(Agr_Share))
 

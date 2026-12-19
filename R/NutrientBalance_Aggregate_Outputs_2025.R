@@ -128,7 +128,9 @@ Crops_SWS = filter(Crops_SWS,Item.Code<1000|Item.Code>1900)
 Crops_SWS = filter(Crops_SWS,!is.na(Item.Code))
 Crops_SWS$Item = Crops_SWS$Item.y
 Crops_SWS = left_join(Crops_SWS,dplyr::select(m49,M49.Code,Country.Code),by=c("Area.Code..M49." = "M49.Code"))
-Crops = rbind(Crops,dplyr::select(Crops_SWS,colnames(Crops)))
+Crops_SWS_sub = dplyr::select(Crops_SWS,colnames(Crops))
+Crops = dplyr::anti_join(Crops,Crops_SWS_sub,by=c("Area.Code","Item.Code","Element.Code","Year"))
+Crops = rbind(Crops,Crops_SWS_sub)
 
 
 Crops = rename(Crops,Value_Prod=Value)

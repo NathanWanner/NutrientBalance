@@ -26,7 +26,11 @@ Data_Update = function(StartYear,EndYear,Data){
     filter(Area.Code%in%c(272,273)) %>%
     filter(Year==2006) %>%
     dplyr::group_by(Item.Code,Item) %>%
-    mutate(Share = Value/sum(Value,na.rm=TRUE)) %>%
+    mutate(Share_Sum = sum(Value,na.rm=TRUE),
+           Share = ifelse(is.finite(Share_Sum) & Share_Sum != 0,
+                          ifelse(is.na(Value), 0, Value) / Share_Sum,
+                          0)) %>%
+    select(-Share_Sum) %>%
     mutate(AREA_CODE_2=186) %>%
     dplyr::ungroup()
   
@@ -50,7 +54,11 @@ Data_Update = function(StartYear,EndYear,Data){
     filter(!is.na(AREA_CODE_FINAL)) %>%
     dplyr::group_by(AREA_CODE_FINAL,Item.Code,Item) %>%
     filter(Year==END1+1) %>%
-    mutate(Share = Value/sum(Value,na.rm=TRUE)) %>%
+    mutate(Share_Sum = sum(Value,na.rm=TRUE),
+           Share = ifelse(is.finite(Share_Sum) & Share_Sum != 0,
+                          ifelse(is.na(Value), 0, Value) / Share_Sum,
+                          0)) %>%
+    select(-Share_Sum) %>%
     dplyr::ungroup()
   
   Data = left_join(Data,Data_Merge,by=c("Area.Code"="AREA_CODE_FINAL","Item.Code","Item"))
